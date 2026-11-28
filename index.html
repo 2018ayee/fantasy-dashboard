@@ -243,6 +243,10 @@ body{margin:0;padding:18px 14px 40px;background:var(--color-bg);color:var(--colo
 .hq-pcd .pclog .r{text-align:right}
 .hq-pcd .pclog td b{color:var(--color-fg)}
 .hq-pcd .dnp{opacity:.5}
+.hq-pcd .fut td{color:var(--color-fg-muted)}
+.hq-pcd .futs td{border-top:1px dashed var(--color-border-line)}
+.hq-pcd .fproj{font-style:italic}
+.hq-pcd .gdate{font-size:.95em}
 .hq-pcd .pcnews{padding:0 18px 12px}
 .hq-pcd .pcnews h4{margin:0 0 6px;font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;color:var(--color-fg-muted);font-weight:var(--cds-font-weight-medium)}
 .hq-pcd .ni{margin-bottom:9px}
@@ -1780,6 +1784,8 @@ dash.calc('league-table', {
     }
     return pcCache.get(pid);
   };
+  let schedP = null;
+  const pcSched = () => { if (!schedP) schedP = pcFetch('https://api.sleeper.app/schedule/nfl/regular/2026'); return schedP; };
   const pcEsc = (e) => { if (e.key === 'Escape') pcClose(); };
   const pcClose = () => { const ov = document.querySelector('.hq-pov'); if (ov) ov.remove(); document.removeEventListener('keydown', pcEsc); };
   const el2 = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -1794,7 +1800,7 @@ dash.calc('league-table', {
     cd.append(el2('p', 'pcload', 'Pulling the file\u2026'));
     ov.append(cd);
     document.body.append(ov);
-    const [meta, log, news] = await pcLoad(pid);
+    const [[meta, log, news], sched] = await Promise.all([pcLoad(pid), pcSched()]);
     if (!document.body.contains(cd)) return;
     cd.replaceChildren();
     const xb = el2('button', 'pcx', '\u00d7');
@@ -2049,6 +2055,42 @@ dash.calc('league-table', {
         openRow = br2;
       });
     }
+    // remaining schedule through Week 17, with our projections
+    const futStart = weeks.some((r4) => r4.w === curW) ? curW + 1 : curW;
+    if (nfl && Array.isArray(sched)) {
+      const cal = dash.data('calc');
+      const cp = cal.status === 'ok' && cal.data && cal.data.players ? cal.data.players[pid] : null;
+      const cw = cal.status === 'ok' && cal.data ? (cal.data.weeks || []) : [];
+      let first = true;
+      for (let w = futStart; w <= 17; w++) {
+        const g5 = sched.find((x2) => x2.week === w && (x2.home === nfl || x2.away === nfl));
+        const tr4 = el2('tr', 'fut' + (first ? ' futs' : ''));
+        first = false;
+        tr4.append(el2('td', null, String(w)));
+        if (!g5) {
+          tr4.append(el2('td', null, 'BYE'));
+          const bt2 = el2('td', 'dnpc', 'bye week');
+          bt2.colSpan = cols.length + 2;
+          tr4.append(bt2);
+          tbl3.append(tr4);
+          continue;
+        }
+        tr4.append(el2('td', null, g5.home === nfl ? 'vs ' + g5.away : '@ ' + g5.home));
+        const dt6 = el2('td', 'gdate');
+        dt6.colSpan = cols.length + 1;
+        const d6 = g5.date ? new Date(g5.date + 'T12:00:00') : null;
+        dt6.textContent = d6 ? d6.toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+        tr4.append(dt6);
+        let pj = null;
+        if (w === curW && pl && pl.proj != null) pj = Number(pl.proj);
+        else { const ix = cw.indexOf(w); if (cp && ix >= 0 && cp.m && cp.m[ix] > 0) pj = cp.m[ix]; }
+        const ptd = el2('td', 'r');
+        ptd.append(el2('span', 'fproj', pj == null ? '\u2014' : pj.toFixed(2)));
+        if (pj != null) ptd.title = 'our projection';
+        tr4.append(ptd);
+        tbl3.append(tr4);
+      }
+    }
     lw.append(tbl3);
     cd.append(lw);
   };
@@ -2070,7 +2112,7 @@ dash.calc('league-table', {
   async function pullLive() {
     const L = window.__live;
     if (L.pulling || !window.DATA) return;
-    L.pulling = true; dash.draw('thisweek-card');
+    L.pulling = true; if (!window.__holdPaint) dash.draw('thisweek-card');
     try {
       const wk = DATA.week;
       const [mr, sr, pr] = await Promise.all([
@@ -2204,6 +2246,7 @@ dash.calc('league-table', {
         }
       } catch (e) {}
       window.viewTeam = initTeam;
+      window.__holdPaint = true; // gate stray repaints until the first live merge (or its fallback)
       const va = document.querySelector('#view-as');
       if (va && !va.children.length) {
         const avatarEl = (t) => {
@@ -2273,7 +2316,7 @@ dash.calc('league-table', {
               history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
             } catch (e) {}
           }
-          requestAnimationFrame(() => dash.redrawAll());
+          requestAnimationFrame(() => { if (!window.__holdPaint) dash.redrawAll(); });
         };
         bar.addEventListener('click', (ev) => { const b2 = ev.target.closest('button'); if (b2) show(b2.dataset.tab, true); });
         let initTab = 'overview';
@@ -2290,8 +2333,14 @@ dash.calc('league-table', {
         sel.value = window.viewTeam;
         sel.addEventListener('change', () => dash.draw('roster-body'));
       }
-      dash.redrawAll();
-      pullLive();
+      // hold the first paint for the live merge so stale snapshot numbers never flash;
+      // if Sleeper is slow or unreachable, fall back to painting the snapshot
+      const firstPaintFallback = setTimeout(() => { window.__holdPaint = false; if (!window.__live.at) dash.redrawAll(); }, 2500);
+      Promise.resolve(pullLive()).finally(() => {
+        clearTimeout(firstPaintFallback);
+        window.__holdPaint = false;
+        if (!window.__live.at) dash.redrawAll();
+      });
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && window.__live.at && Date.now() - window.__live.at > 90 * 1000) pullLive();
       });
