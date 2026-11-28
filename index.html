@@ -258,8 +258,8 @@ body{margin:0;padding:18px 14px 40px;background:var(--color-bg);color:var(--colo
 .hq-pcd .fpt{cursor:pointer}
 .hq-pcd b.ok{color:var(--color-ok)}
 .hq-pcd b.bad{color:var(--color-bad)}
-.hq-pcd .up{color:var(--color-ok)}
-.hq-pcd .down{color:var(--color-bad)}
+.hq-pcd .up,.hq-pcd .pctiles .t .ts .up{color:var(--color-ok)}
+.hq-pcd .down,.hq-pcd .pctiles .t .ts .down{color:var(--color-bad)}
 .hq-pcd .golive{color:var(--color-ok);animation:hq-pulse 1.6s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){.hq-pcd .golive{animation:none}}
 .hq-pcd .fpt b{display:inline-block;min-width:46px;text-align:center;background:color-mix(in srgb,var(--color-fg) 7%,transparent);border-radius:6px;padding:1px 6px}
@@ -648,10 +648,10 @@ dash.calc('league-table', {
     // situation quip (first match wins), phrasing varies by team and week
     const seedW = Array.from(team).reduce((a2, ch) => a2 + ch.charCodeAt(0), 0) + (Number(window.DATA && window.DATA.week) || 0);
     const pk = (arr, salt) => arr[(seedW + salt) % arr.length];
-    const emit = (tpl, numStr) => {
+    const emit = (tpl, numStr, cls) => {
       const parts = tpl.split('{n}');
       el.append(parts[0]);
-      if (parts.length > 1) { el.append(b(numStr)); el.append(parts[1]); }
+      if (parts.length > 1) { const bn = b(numStr); if (cls) bn.className = cls; el.append(bn); el.append(parts[1]); }
     };
     if (c >= 30 && vr === 1 && crv === 1) {
       emit(pk(['No. 1 title odds at {n} \u2014 the villain era is going smoothly, thanks for asking.',
@@ -691,9 +691,9 @@ dash.calc('league-table', {
       let tr = 0;
       for (const pl of det.data) if (pl.team === team && vv.data[pl.pid]) tr += Number(vv.data[pl.pid][2]) || 0;
       if (tr >= 1500) emit(pk([' Roster value is up {n} over 30 days \u2014 somebody\u2019s been working the wire.',
-        ' Up {n} in roster value this month; the wire never sleeps and apparently neither does this team.'], 11), fmt.int(tr));
+        ' Up {n} in roster value this month; the wire never sleeps and apparently neither does this team.'], 11), fmt.int(tr), 'ok');
       else if (tr <= -1500) emit(pk([' Roster value is down {n} over the last month, which the league chat has definitely noticed.',
-        ' Bleeding value: down {n} in 30 days while standing still, which is a choice.'], 12), fmt.int(Math.abs(tr)));
+        ' Bleeding value: down {n} in 30 days while standing still, which is a choice.'], 12), fmt.int(Math.abs(tr)), 'bad');
     }
   });
   const td = (txt, cls) => {
