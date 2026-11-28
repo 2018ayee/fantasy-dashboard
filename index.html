@@ -1456,7 +1456,7 @@ dash.calc('league-table', {
     tb.replaceChildren();
     for (const r of filtered('waiver-body', sorted('waiver-body', g.data))) {
       const tr = document.createElement('tr');
-      tr.append(td(r.player), tdNode(posBadge(r.pos)), td(r.pos_rank_label), td(fmt.int(r.value), 'r'), trend(r.trend_30d));
+      tr.append(r.pid ? tdNode(pnameEl(r.player, r.pid)) : td(r.player), tdNode(posBadge(r.pos)), td(r.pos_rank_label), td(fmt.int(r.value), 'r'), trend(r.trend_30d));
       tb.append(tr);
     }
   });
@@ -1763,7 +1763,7 @@ dash.calc('league-table', {
       e.stopPropagation();
       let p = pid;
       if (!p) { const g = dash.data('matchdetail'); const hit = g.status === 'ok' ? (g.data || []).find((x) => x.player === name) : null; p = hit && hit.pid; }
-      if (p) window.openPlayerCard(p);
+      if (p) window.openPlayerCard(p, name);
     });
     return s;
   };
@@ -1783,7 +1783,7 @@ dash.calc('league-table', {
   const pcEsc = (e) => { if (e.key === 'Escape') pcClose(); };
   const pcClose = () => { const ov = document.querySelector('.hq-pov'); if (ov) ov.remove(); document.removeEventListener('keydown', pcEsc); };
   const el2 = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  window.openPlayerCard = async (pid) => {
+  window.openPlayerCard = async (pid, nameHint) => {
     pcClose();
     const det = dash.data('matchdetail');
     const pl = det.status === 'ok' ? (det.data || []).find((x) => x.pid === pid) : null;
@@ -1817,7 +1817,7 @@ dash.calc('league-table', {
     hs.alt = ''; hs.onerror = () => hs.remove();
     hero.append(hs);
     const hx = el2('div', 'hx');
-    const nameStr = meta ? ((meta.first_name || '') + ' ' + (meta.last_name || '')).trim() : (pl ? pl.player : 'Player ' + pid);
+    const nameStr = meta ? ((meta.first_name || '') + ' ' + (meta.last_name || '')).trim() : (pl ? pl.player : (nameHint || 'Player ' + pid));
     hx.append(el2('h3', 'pcname', nameStr));
     const pos = (meta && meta.position) || (pl && pl.pos) || '';
     hx.append(el2('div', 'pcsub', [pos, nfl || 'FA', meta && meta.number != null ? '#' + meta.number : null].filter(Boolean).join(' \u00b7 ')));
