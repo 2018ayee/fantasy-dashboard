@@ -1856,7 +1856,7 @@ dash.calc('league-table', {
     for (let w = 1; w <= curW; w++) {
       const e = log ? (log[w] || log[String(w)]) : null;
       const s = e && e.stats;
-      const act = !!(s && (Number(s.gms_active) > 0 || Number(s.gp) > 0 || Number(s.off_snp) > 0 || s.pts_ppr != null));
+      const act = !!(s && (Number(s.gms_active) > 0 || Number(s.gp) > 0 || Number(s.off_snp) > 0 || Math.abs(Number(s.pts_ppr) || 0) > 0.001));
       if (act) { const p = Number(s.pts_ppr) || 0; ytd += p; games++; played.push(p); }
       if (w < curW || act) weeks.push({ w, e, s, act });
     }
@@ -1883,64 +1883,99 @@ dash.calc('league-table', {
     }
     cd.append(tiles);
     const say = [];
-    const seed5 = Array.from(String(pid)).reduce((a6, c7) => a6 + c7.charCodeAt(0), 0);
+    const seed5 = Array.from(String(pid)).reduce((a6, c7) => a6 + c7.charCodeAt(0), 0) + curW * 7;
     const pick = (arr, salt) => arr[(seed5 + salt) % arr.length];
+    const fill = (tpl, mp) => tpl.replace(/\{(\w+)\}/g, (m9, k9) => (mp[k9] != null ? String(mp[k9]) : m9));
     const uKey = pos === 'QB' ? 'pass_att' : pos === 'RB' ? 'rush_att' : 'rec_tgt';
     const uName = pos === 'QB' ? 'attempts' : pos === 'RB' ? 'carries' : 'targets';
     const actRows = weeks.filter((r4) => r4.act);
     const avgOf = (arr, f5) => (arr.length ? arr.reduce((x2, y2) => x2 + f5(y2), 0) / arr.length : 0);
     const uSeas = avgOf(actRows, (r4) => Number(r4.s[uKey]) || 0);
     const u3 = avgOf(actRows.slice(-3), (r4) => Number(r4.s[uKey]) || 0);
-    const snSeas = avgOf(actRows, (r4) => (r4.s.off_snp && r4.s.tm_off_snp ? 100 * r4.s.off_snp / r4.s.tm_off_snp : 0));
-    const sn3 = avgOf(actRows.slice(-3), (r4) => (r4.s.off_snp && r4.s.tm_off_snp ? 100 * r4.s.off_snp / r4.s.tm_off_snp : 0));
-    const lastG = actRows.length ? actRows[actRows.length - 1] : null;
-    if (lastG && lastG.e && lastG.e.date && games && ppg > 0) {
-      const days = (Date.now() - Date.parse(lastG.e.date)) / 864e5;
-      if (days >= 0 && days <= 5.5) {
-        const s6 = lastG.s;
-        const pts5 = Number(s6.pts_ppr) || 0;
-        const whereAt = (lastG.e.is_away_team ? 'at ' : 'vs ') + (lastG.e.opponent || '?');
-        let hl;
-        if (pos === 'QB') hl = (s6.pass_yd || 0) + ' yds, ' + (s6.pass_td || 0) + ' TD' + (s6.pass_int ? ', ' + s6.pass_int + ' INT' : '') + (s6.rush_yd ? ', ' + s6.rush_yd + ' on the ground' : '');
-        else if (pos === 'RB') hl = (s6.rush_att || 0) + ' car, ' + (s6.rush_yd || 0) + ' yds' + ((s6.rush_td || s6.rec_td) ? ', ' + ((s6.rush_td || 0) + (s6.rec_td || 0)) + ' TD' : '') + (s6.rec ? ', ' + s6.rec + '-' + (s6.rec_yd || 0) + ' rec' : '');
-        else hl = (s6.rec || 0) + '/' + (s6.rec_tgt || 0) + ' for ' + (s6.rec_yd || 0) + ((s6.rec_td || s6.rush_td) ? ', ' + ((s6.rec_td || 0) + (s6.rush_td || 0)) + ' TD' : '');
-        const fresh = days <= 1.5;
-        let tpl;
-        if (pts5 >= ppg * 1.25) tpl = pick(fresh ? ['just hung {p} on {o} ({h})', 'walked out of the {o} game with {p} ({h})', 'detonated for {p} {w} ({h})'] : ['fresh off {p} {w} ({h})', 'coming off a {p}-point day {w} ({h})', 'last seen dropping {p} on {o} ({h})'], 1);
-        else if (pts5 <= ppg * 0.6) tpl = pick(fresh ? ['just face-planted for {p} {w} ({h})', 'served up {p} {w} ({h})', 'ghosted for {p} {w} ({h})'] : ['still washing off that {p}-point outing {w} ({h})', 'limped to {p} {w} last time out ({h})', 'put up {p} {w} ({h}), which we will not speak of again'], 2);
-        else tpl = pick(['went for {p} {w} last time out ({h})', 'a quiet {p} {w} ({h})', 'logged {p} {w} ({h})'], 3);
-        say.push(tpl.replace('{p}', pts5.toFixed(2)).replace('{o}', lastG.e.opponent || '?').replace('{w}', whereAt).replace('{h}', hl));
-      }
-    }
-    if (l3 != null && games >= 4) {
-      if (l3 >= ppg + 3) {
-        const hotEnd = pick([' \u2014 the arrow points up', ' \u2014 he is in his bag', ' \u2014 ride it while it lasts'], 4);
-        say.push(l3.toFixed(2) + ' a game over his last three against ' + ppg.toFixed(2) + ' on the season' + (u3 >= uSeas * 1.15 && u3 > 0 ? ', and the usage says it is real: ' + u3.toFixed(1) + ' ' + uName + ' a game lately against ' + uSeas.toFixed(1) + ' all year' : hotEnd));
-      } else if (l3 <= ppg - 3) {
-        let c6 = l3.toFixed(2) + ' a game over his last three against ' + ppg.toFixed(2) + ' on the season';
-        if (u3 <= uSeas * 0.85 && uSeas > 0) c6 += ' \u2014 and it is usage, not luck: ' + uName + ' down to ' + u3.toFixed(1) + ' from ' + uSeas.toFixed(1) + ' a game';
-        else if (sn3 <= snSeas - 8 && snSeas > 0) c6 += ' \u2014 the snaps tell the story, down to ' + Math.round(sn3) + '% from ' + Math.round(snSeas) + '%';
-        else c6 += pick([' on the same workload, which is the bad kind of cold streak', ' with no usage excuse in sight', ' \u2014 same role, fewer points, bad sign'], 5);
-        say.push(c6);
-      }
-    }
+    const snOf = (r4) => (r4.s.off_snp && r4.s.tm_off_snp ? 100 * r4.s.off_snp / r4.s.tm_off_snp : 0);
+    const snSeas = avgOf(actRows, snOf);
+    const sn3 = avgOf(actRows.slice(-3), snOf);
     const hasRanks = actRows.some((r4) => Number(r4.s.pos_rank_ppr) > 0);
-    if (games >= 5 && hasRanks) {
-      const top5 = actRows.filter((r4) => Number(r4.s.pos_rank_ppr) > 0 && Number(r4.s.pos_rank_ppr) <= 5).length;
-      const top12 = actRows.filter((r4) => Number(r4.s.pos_rank_ppr) > 0 && Number(r4.s.pos_rank_ppr) <= 12).length;
-      const duds = actRows.filter((r4) => (Number(r4.s.pts_ppr) || 0) <= ppg * 0.6).length;
-      const dudTxt = duds ? pick([', against ' + duds + ' outright dud' + (duds === 1 ? '' : 's'), ', plus ' + duds + ' game' + (duds === 1 ? '' : 's') + ' you want back', ', and ' + duds + ' no-show' + (duds === 1 ? '' : 's')], 6) : ', with no real duds';
-      say.push('a top-12 ' + pos + ' week in ' + top12 + ' of ' + games + (top5 ? ' (top-5 ' + top5 + ' time' + (top5 === 1 ? '' : 's') + ')' : '') + dudTxt);
+    const top12 = actRows.filter((r4) => Number(r4.s.pos_rank_ppr) > 0 && Number(r4.s.pos_rank_ppr) <= 12).length;
+    const top5 = actRows.filter((r4) => Number(r4.s.pos_rank_ppr) > 0 && Number(r4.s.pos_rank_ppr) <= 5).length;
+    const duds = actRows.filter((r4) => (Number(r4.s.pts_ppr) || 0) <= ppg * 0.6).length;
+    const injSt = meta && meta.injury_status;
+    const part = meta && meta.injury_body_part ? String(meta.injury_body_part).toLowerCase() : '';
+    const cal9 = dash.data('calc');
+    const cp9 = cal9.status === 'ok' && cal9.data && cal9.data.players ? cal9.data.players[pid] : null;
+    const cw9 = cal9.status === 'ok' && cal9.data ? (cal9.data.weeks || []) : [];
+    let backWk = null, outSeason = false;
+    if (cp9 && cp9.a && cp9.a.length) {
+      const maxA = Math.max.apply(null, cp9.a);
+      if (maxA <= 0.25) outSeason = true;
+      else { for (let i9 = 0; i9 < cp9.a.length; i9++) { if (cp9.a[i9] >= 0.75 * maxA) { backWk = cw9[i9]; break; } } }
     }
-    const tdPts = actRows.reduce((x2, r4) => x2 + 6 * ((Number(r4.s.rush_td) || 0) + (Number(r4.s.rec_td) || 0)) + 4 * (Number(r4.s.pass_td) || 0), 0);
-    if (ytd > 0 && games >= 5 && tdPts / ytd >= 0.45) say.push(Math.round(100 * tdPts / ytd) + '% of his points are touchdowns, which is a lifestyle, not a skill');
+    const lastP = actRows.length ? actRows[actRows.length - 1] : null;
+    const sideLined = injSt === 'IR' || injSt === 'Out' || injSt === 'Sus' || injSt === 'Doubtful' || injSt === 'PUP';
+    const mp9 = { part: part || 'undisclosed', w: lastP ? lastP.w : '?', b: backWk || '?', ppg: ppg.toFixed(2), g: games, st: injSt === 'IR' || injSt === 'PUP' ? 'IR' : injSt === 'Sus' ? 'suspension' : injSt ? injSt.toLowerCase() : '', u3: u3.toFixed(1), us: uSeas.toFixed(1), s3: Math.round(sn3), ss: Math.round(snSeas), t12: top12, pos };
+    if (sideLined) {
+      if (injSt === 'Sus') {
+        say.push(pick(['serving a suspension \u2014 the only injury report with a hearing date', 'suspended, which at least is not a soft-tissue problem', 'suspended; his availability is a league-office question, not a medical one'], 1));
+      } else if (outSeason) {
+        say.push(fill(pick(['on {st} ({part}) with no return priced in \u2014 whoever holds him is holding a jersey', 'the {part} injury ended his season as far as the projections are concerned: zero priced in the rest of the way', 'on {st} ({part}), and the model has stopped setting a place for him at the table'], 2), mp9));
+      } else if (backWk && lastP) {
+        say.push(fill(pick(['on {st} ({part}), out since Week {w} \u2014 the projections pencil him back in around Week {b}', 'has not played since Week {w} ({part}); priced to return around Week {b}', 'the {part} has kept him out since Week {w}, with Week {b} the projected way back', 'shelved since Week {w} with the {part}; the numbers expect him back around Week {b}'], 3), mp9));
+      } else {
+        say.push(fill(pick(['on {st} ({part}) with a murky timeline \u2014 the projections are hedging week to week', '{part} injury, currently {st}, and no clean return date in the numbers yet'], 4), mp9));
+      }
+      if (actRows.length >= 3) {
+        say.push(fill(pick(['healthy, he was a {ppg}-a-game player across {g} starts', 'before going down he gave {ppg} a game over {g} games', 'the healthy version averaged {ppg} across {g} games \u2014 that is who you are waiting on', 'his {g} healthy games ran at {ppg} a week'], 5), mp9) + (hasRanks && top12 ? ', ' + (top12 === 1 ? 'with a top-12 week' : 'with ' + top12 + ' top-12 weeks') + ' in the bank' : ''));
+      }
+    } else {
+      if (lastP && lastP.e && lastP.e.date && games && ppg > 0) {
+        const days = (Date.now() - Date.parse(lastP.e.date)) / 864e5;
+        if (days >= 0 && days <= 5.5) {
+          const s6 = lastP.s;
+          const pts5 = Number(s6.pts_ppr) || 0;
+          const whereAt = (lastP.e.is_away_team ? 'at ' : 'vs ') + (lastP.e.opponent || '?');
+          let hl;
+          if (pos === 'QB') hl = (s6.pass_yd || 0) + ' yds, ' + (s6.pass_td || 0) + ' TD' + (s6.pass_int ? ', ' + s6.pass_int + ' INT' : '') + (s6.rush_yd ? ', ' + s6.rush_yd + ' on the ground' : '');
+          else if (pos === 'RB') hl = (s6.rush_att || 0) + ' car, ' + (s6.rush_yd || 0) + ' yds' + ((s6.rush_td || s6.rec_td) ? ', ' + ((s6.rush_td || 0) + (s6.rec_td || 0)) + ' TD' : '') + (s6.rec ? ', ' + s6.rec + '-' + (s6.rec_yd || 0) + ' rec' : '');
+          else hl = (s6.rec || 0) + '/' + (s6.rec_tgt || 0) + ' for ' + (s6.rec_yd || 0) + ((s6.rec_td || s6.rush_td) ? ', ' + ((s6.rec_td || 0) + (s6.rush_td || 0)) + ' TD' : '');
+          const fresh = days <= 1.5;
+          let tpl;
+          if (pts5 >= ppg * 1.25) tpl = pick(fresh ? ['just hung {p} on {o} ({h})', 'walked out of the {o} game with {p} ({h})', 'detonated for {p} {w2} ({h})', 'turned in {p} {w2} about an hour ago, give or take ({h})'] : ['fresh off {p} {w2} ({h})', 'coming off a {p}-point day {w2} ({h})', 'last seen dropping {p} on {o} ({h})', 'rolled {w2} for {p} last time out ({h})'], 6);
+          else if (pts5 <= ppg * 0.6) tpl = pick(fresh ? ['just face-planted for {p} {w2} ({h})', 'served up {p} {w2} ({h})', 'ghosted for {p} {w2} ({h})', 'laid an egg {w2}: {p} ({h})'] : ['still washing off that {p}-point outing {w2} ({h})', 'limped to {p} {w2} last time out ({h})', 'put up {p} {w2} ({h}), which we will not speak of again', 'the {o} game ({p}, {h}) is best left unreviewed'], 7);
+          else tpl = pick(['went for {p} {w2} last time out ({h})', 'a quiet {p} {w2} ({h})', 'logged {p} {w2} ({h})', 'business as usual {w2}: {p} ({h})'], 8);
+          say.push(tpl.replace('{p}', pts5.toFixed(2)).replace('{o}', lastP.e.opponent || '?').replace('{w2}', whereAt).replace('{h}', hl));
+        }
+      }
+      if (l3 != null && games >= 4) {
+        if (l3 >= ppg + 3) {
+          const conn = u3 >= uSeas * 1.15 && u3 > 0
+            ? fill(pick([', and the usage says it is real: {u3} {uName2} a game lately against {us} all year', ', backed by real volume \u2014 {u3} {uName2} a game, up from {us}', ' on rising volume ({u3} {uName2} a game, up from {us})'], 9), { ...mp9, uName2: uName })
+            : pick([' \u2014 the arrow points up', ' \u2014 he is in his bag', ' \u2014 ride it while it lasts', ' \u2014 a legitimate heater', ' \u2014 this is what a league-winning stretch looks like'], 10);
+          say.push(l3.toFixed(2) + ' a game over his last three against ' + ppg.toFixed(2) + ' on the season' + conn);
+        } else if (l3 <= ppg - 3) {
+          let c6 = l3.toFixed(2) + ' a game over his last three against ' + ppg.toFixed(2) + ' on the season';
+          if (u3 <= uSeas * 0.85 && uSeas > 0) c6 += fill(pick([' \u2014 and it is usage, not luck: {uName2} down to {u3} from {us} a game', ' \u2014 the volume left first: {uName2} down to {u3} from {us}', ' \u2014 the role is shrinking, {uName2} at {u3} after living at {us}'], 11), { ...mp9, uName2: uName });
+          else if (sn3 <= snSeas - 8 && snSeas > 0) c6 += fill(pick([' \u2014 the snaps tell the story, down to {s3}% from {ss}%', ' \u2014 playing time is the problem: {s3}% of snaps lately against {ss}% all year'], 12), mp9);
+          else c6 += pick([' on the same workload, which is the bad kind of cold streak', ' with no usage excuse in sight', ' \u2014 same role, fewer points, bad sign', ' and nobody can blame the volume; the finishing left'], 13);
+          say.push(c6);
+        }
+      }
+      if (games >= 5 && hasRanks) {
+        const dudTxt = duds ? pick([', against ' + duds + ' outright dud' + (duds === 1 ? '' : 's'), ', plus ' + duds + ' game' + (duds === 1 ? '' : 's') + ' you want back', ', and ' + duds + ' no-show' + (duds === 1 ? '' : 's')], 14) : ', with no real duds';
+        say.push(fill(pick(['a top-12 {pos} week in {t12} of {g} played', 'the weekly ledger: {t12} top-12 finishes in {g} games', 'bankable-ish \u2014 top-12 in {t12} of {g} played'], 15), mp9) + (top5 ? ' (top-5 ' + top5 + ' time' + (top5 === 1 ? '' : 's') + ')' : '') + dudTxt);
+      }
+      if (games >= 4 && snSeas >= 85) say.push(fill(pick(['an every-down player ({ss}% of snaps) \u2014 the stickiest kind of role', 'playing {ss}% of snaps, so the role is bulletproof even when the box score is not'], 16), mp9));
+      else if (games >= 4 && snSeas > 0 && snSeas <= 45 && ppg >= 8) say.push(fill(pick(['producing on just {ss}% of snaps \u2014 spiky usage, spiky weeks', 'only {ss}% of snaps, so every point arrives without a seatbelt'], 17), mp9));
+      const tdPts = actRows.reduce((x2, r4) => x2 + 6 * ((Number(r4.s.rush_td) || 0) + (Number(r4.s.rec_td) || 0)) + 4 * (Number(r4.s.pass_td) || 0), 0);
+      if (ytd > 0 && games >= 5 && tdPts / ytd >= 0.45) say.push(pick([Math.round(100 * tdPts / ytd) + '% of his points are touchdowns, which is a lifestyle, not a skill', 'touchdown-dependent: ' + Math.round(100 * tdPts / ytd) + '% of the production is six-pointers, and those do not forward-test'], 18));
+    }
     if (mv && mv[2] != null && Math.abs(mv[2]) >= 300) {
-      const mEnd = mv[2] > 0 ? pick([' \u2014 sell-high window open', ' \u2014 sellers are listening', ' \u2014 the league has noticed'], 7) : pick([' \u2014 a discount or a warning, pick one', ' \u2014 falling knife or free money', ' \u2014 the market is quietly heading for the exits'], 8);
+      const mEnd = mv[2] > 0 ? pick([' \u2014 sell-high window open', ' \u2014 sellers are listening', ' \u2014 the league has noticed', ' \u2014 his price got ahead of his tape, or his tape got ahead of your doubts'], 19) : pick([' \u2014 a discount or a warning, pick one', ' \u2014 falling knife or free money', ' \u2014 the market is quietly heading for the exits', sideLined ? ' \u2014 injured players always go on sale; the question is whether the store reopens' : ' \u2014 somebody knows something, or nobody does'], 20);
       say.push('the market has moved ' + (mv[2] > 0 ? 'up ' : 'down ') + fmt.int(Math.abs(mv[2])) + ' in 30 days' + mEnd);
     }
-    if (pl && pl.proj != null && pl.slp != null && Math.abs(Number(pl.proj) - Number(pl.slp)) >= 2.5) say.push('our model says ' + Number(pl.proj).toFixed(2) + ' this week where Sleeper says ' + Number(pl.slp).toFixed(2));
-    if (meta && meta.injury_status && meta.injury_status !== 'Questionable') say.unshift('currently ' + meta.injury_status + (meta.injury_body_part ? ' (' + String(meta.injury_body_part).toLowerCase() + ')' : ''));
-    if (!say.length) say.push('doing roughly what the projection says, which is the most boring possible outcome');
+    if (!sideLined && pl && pl.proj != null && pl.slp != null && Math.abs(Number(pl.proj) - Number(pl.slp)) >= 2.5) {
+      say.push('our model says ' + Number(pl.proj).toFixed(2) + ' this week where Sleeper says ' + Number(pl.slp).toFixed(2));
+    }
+    if (!say.length) say.push(pick(['doing roughly what the projection says, which is the most boring possible outcome', 'a perfectly calibrated player: projections in, projections out', 'no narrative here \u2014 he scores his number and goes home'], 21));
     const sayTxt = say.slice(0, 4).map((t4) => t4.charAt(0).toUpperCase() + t4.slice(1)).join('. ') + '.';
     cd.append(el2('p', 'pcsay', sayTxt));
     if (Array.isArray(news) && news.length) {
