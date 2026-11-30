@@ -1585,7 +1585,7 @@ dash.calc('league-table', {
           const tg = mx.append('div').attr('class', 'hq-lutog');
           const mkTg = (id2, lab) => tg.append('button').attr('type', 'button').attr('class', mode === id2 ? 'on' : null).text(lab)
             .on('click', (ev2) => { ev2.stopPropagation(); window.luMode = id2; dash.draw('thisweek-card'); });
-          mkTg('now', 'Scoring now');
+          mkTg('now', 'Live scoring');
           mkTg('proj', 'Projected final');
         }
         mx.append('div').attr('class', 'mh').text(r.team_a);
@@ -1627,14 +1627,7 @@ dash.calc('league-table', {
           if (alignRight) gl.style('text-align', 'right');
           gl.text(gameLine(pl));
           const v = c.append('span').attr('class', 'vals');
-          if (mode === 'now') {
-            if (pl.state === 'upcoming') v.append('span').text('\u2014');
-            else {
-              const pb = v.append('b').text(Number(pl.pts).toFixed(2));
-              if (pl.state === 'live') pb.attr('class', 'golive');
-              else pb.attr('class', Number(pl.pts) > Number(pl.proj) ? 'ok' : Number(pl.pts) < Number(pl.proj) ? 'bad' : null);
-            }
-          } else if (pl.state !== 'upcoming') {
+          if (pl.state !== 'upcoming') {
             const pb = v.append('b').text(Number(pl.pts).toFixed(2));
             if (pl.state === 'live') pb.attr('class', 'golive');
             else pb.attr('class', Number(pl.pts) > Number(pl.proj) ? 'ok' : Number(pl.pts) < Number(pl.proj) ? 'bad' : null);
@@ -1665,7 +1658,7 @@ dash.calc('league-table', {
         slotRows(A.bench, B.bench, true);
         mx.append('div').style('grid-column', '1 / -1').style('color', 'var(--color-fg-muted)').style('padding-top', '4px')
           .text(mode === 'now'
-            ? 'The eight whose banked points make up the score right now \u00b7 \u2014 = has not played yet \u00b7 \u25cf live \u00b7 \u2713 final'
+            ? 'Lineup ranked by points already banked \u2014 TOT is the live score \u00b7 bold = scored \u00b7 plain = projected \u00b7 \u25cf live \u00b7 \u2713 final'
             : 'Bold = scored \u00b7 plain = projected \u00b7 \u25cf live \u00b7 \u2713 final \u00b7 Q/D/O/IR scale the projection.');
       }
       const toggle = () => {
