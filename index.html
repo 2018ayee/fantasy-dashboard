@@ -201,6 +201,12 @@ body{margin:0;padding:18px 14px 40px;background:var(--color-bg);color:var(--colo
 .hq-lu .pc .nm .dn{color:var(--color-fg-muted)}
 .hq-lu .pc .nm .inj{font-size:.85em;font-weight:var(--cds-font-weight-medium);color:#d4574e}
 .hq-lu .pc .nm .inj.q{color:var(--hq-te)}
+.hq-lutog{grid-column:1 / -1;display:flex;gap:6px;justify-content:center;padding-bottom:3px}
+.hq-lutog button{border:1px solid var(--color-border-line);background:none;color:var(--color-fg-muted);border-radius:999px;padding:2px 11px;font:inherit;font-size:.85em;cursor:pointer}
+.hq-lutog button.on{background:color-mix(in srgb,var(--color-fg) 9%,transparent);color:var(--color-fg);border-color:transparent}
+.hq-lu .tot2{padding-top:3px;border-top:1px solid var(--color-border-line);color:var(--color-fg)}
+.hq-lu .tot2 b{font-variant-numeric:tabular-nums}
+.hq-lu .rc.tot2{text-align:right}
 @keyframes hq-pulse{0%,100%{opacity:1}50%{opacity:.2}}
 .hq b.ok{color:var(--color-ok)}
 .hq b.bad{color:var(--color-bad)}
@@ -1555,8 +1561,12 @@ dash.calc('league-table', {
       sline(r.live_a, lpv(r.team_a, r.proj_a), teamLive(r.team_a));
       sline(r.live_b, lpv(r.team_b, r.proj_b), teamLive(r.team_b));
       if (openGames.has(key) && players.length) {
+        const anyBanked = players.some((pl) => (pl.team === r.team_a || pl.team === r.team_b) && pl.state !== 'upcoming');
+        const mode = window.luMode === 'now' && anyBanked ? 'now' : 'proj';
+        const banked = (pl) => (pl.state === 'upcoming' ? 0 : Number(pl.pts) || 0);
         const lineup = (team) => {
-          const ps = players.filter((pl) => pl.team === team).sort((a, b) => val(b) - val(a));
+          const ps = players.filter((pl) => pl.team === team)
+            .sort((a, b) => (mode === 'now' ? (banked(b) - banked(a)) || (val(b) - val(a)) : val(b) - val(a)));
           const grp = { QB: [], RB: [], WR: [], TE: [] };
           for (const pl of ps) (grp[pl.pos] || grp.WR).push(pl);
           const starters = [];
@@ -1571,6 +1581,13 @@ dash.calc('league-table', {
         };
         const A = lineup(r.team_a), B = lineup(r.team_b);
         const mx = wrap.append('div').attr('class', 'hq-lu');
+        if (anyBanked) {
+          const tg = mx.append('div').attr('class', 'hq-lutog');
+          const mkTg = (id2, lab) => tg.append('button').attr('type', 'button').attr('class', mode === id2 ? 'on' : null).text(lab)
+            .on('click', (ev2) => { ev2.stopPropagation(); window.luMode = id2; dash.draw('thisweek-card'); });
+          mkTg('now', 'Scoring now');
+          mkTg('proj', 'Projected final');
+        }
         mx.append('div').attr('class', 'mh').text(r.team_a);
         mx.append('div');
         mx.append('div').attr('class', 'mh').style('text-align', 'right').text(r.team_b);
@@ -1610,13 +1627,21 @@ dash.calc('league-table', {
           if (alignRight) gl.style('text-align', 'right');
           gl.text(gameLine(pl));
           const v = c.append('span').attr('class', 'vals');
-          if (pl.state !== 'upcoming') {
+          if (mode === 'now') {
+            if (pl.state === 'upcoming') v.append('span').text('\u2014');
+            else {
+              const pb = v.append('b').text(Number(pl.pts).toFixed(2));
+              if (pl.state === 'live') pb.attr('class', 'golive');
+              else pb.attr('class', Number(pl.pts) > Number(pl.proj) ? 'ok' : Number(pl.pts) < Number(pl.proj) ? 'bad' : null);
+            }
+          } else if (pl.state !== 'upcoming') {
             const pb = v.append('b').text(Number(pl.pts).toFixed(2));
             if (pl.state === 'live') pb.attr('class', 'golive');
             else pb.attr('class', Number(pl.pts) > Number(pl.proj) ? 'ok' : Number(pl.pts) < Number(pl.proj) ? 'bad' : null);
             v.append('span').text(' / ' + Number(pl.proj).toFixed(2));
+          } else {
+            v.append('span').text(Number(val(pl)).toFixed(2));
           }
-          else v.append('span').text(Number(val(pl)).toFixed(2));
         };
         const slotRows = (slotsA, slotsB, benchRow) => {
           const n = Math.max(slotsA.length, slotsB.length);
@@ -1630,10 +1655,18 @@ dash.calc('league-table', {
           }
         };
         slotRows(A.starters, B.starters, false);
+        const sumOf = (st) => st.reduce((s2, x3) => s2 + (x3[1] ? (mode === 'now' ? banked(x3[1]) : val(x3[1])) : 0), 0);
+        const totL = mx.append('div').attr('class', 'lc tot2');
+        totL.append('b').text(sumOf(A.starters).toFixed(2));
+        mx.append('div').attr('class', 'slot slot-BN').text('TOT');
+        const totR = mx.append('div').attr('class', 'rc tot2');
+        totR.append('b').text(sumOf(B.starters).toFixed(2));
         mx.append('div').attr('class', 'bh').text('Bench');
         slotRows(A.bench, B.bench, true);
         mx.append('div').style('grid-column', '1 / -1').style('color', 'var(--color-fg-muted)').style('padding-top', '4px')
-          .text('Bold = scored · plain = projected · ● live · ✓ final · Q/D/O/IR scale the projection.');
+          .text(mode === 'now'
+            ? 'The eight whose banked points make up the score right now \u00b7 \u2014 = has not played yet \u00b7 \u25cf live \u00b7 \u2713 final'
+            : 'Bold = scored \u00b7 plain = projected \u00b7 \u25cf live \u00b7 \u2713 final \u00b7 Q/D/O/IR scale the projection.');
       }
       const toggle = () => {
         if (openGames.has(key)) openGames.delete(key); else openGames.add(key);
