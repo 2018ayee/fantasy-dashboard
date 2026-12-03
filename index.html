@@ -207,19 +207,34 @@ body{margin:0;padding:18px 14px 40px;background:var(--color-bg);color:var(--colo
 .hq-lu .tot2{padding-top:3px;border-top:1px solid var(--color-border-line);color:var(--color-fg)}
 .hq-lu .tot2 b{font-variant-numeric:tabular-nums}
 .hq-lu .rc.tot2{text-align:right}
-.hq-wknav{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap}
-.hq-wknav button{border:1px solid var(--color-border-line);background:none;color:var(--color-fg);border-radius:8px;padding:2px 12px;font:inherit;cursor:pointer}
-.hq-wknav button:disabled{opacity:.3;cursor:default}
-.hq-wknav .wklab{font-weight:var(--cds-font-weight-medium);color:var(--color-fg);min-width:150px;text-align:center}
-.hq-wknav .wkcur{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
-.hq-po{background:color-mix(in srgb,var(--color-fg) 4%,transparent);border-radius:10px;padding:10px 14px}
-.hq-po .poh{font-weight:var(--cds-font-weight-medium);color:var(--color-fg);margin-bottom:5px}
-.hq-po .por{display:flex;align-items:center;gap:7px;padding:3px 0;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
-.hq-po .por.me{color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
-.hq-po .seed{color:var(--color-fg-muted);font-variant-numeric:tabular-nums;min-width:24px}
-.hq-po .posub{margin-left:auto;color:var(--color-fg-muted);font-weight:400;text-align:right}
-.hq-po .podiv{border-bottom:1px dashed var(--color-border-line);margin:4px 0}
-.hq-po .podiv:last-child{display:none}
+.hq-wkstrip{display:flex;gap:5px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.hq-wkstrip::-webkit-scrollbar{display:none}
+.hq-wkstrip .wk{flex:0 0 auto;border:1px solid var(--color-border-line);background:none;color:var(--color-fg-muted);border-radius:999px;min-width:34px;padding:3px 9px;font:inherit;font-size:.82rem;cursor:pointer;position:relative;line-height:1.3}
+.hq-wkstrip .wk.past{opacity:.72}
+.hq-wkstrip .wk.cur:not(.on){border-color:color-mix(in srgb,var(--color-ok) 55%,transparent);color:var(--color-fg)}
+.hq-wkstrip .wk.cur::after{content:'';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--color-ok)}
+.hq-wkstrip .wk.on{background:var(--color-fg);color:var(--color-panel);border-color:var(--color-fg);font-weight:var(--cds-font-weight-medium);opacity:1}
+.hq-wkstrip .wk.on.cur::after{background:var(--color-panel)}
+@media (min-width:700px){.hq-wkstrip{justify-content:center}}
+.hq-brk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:start}
+.hq-brk.wfz{grid-template-columns:1fr;margin-top:2px}
+.hq-brk .bcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.hq-brk .bch{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);padding:0 2px}
+.hq-brk .bch b{color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
+.hq-brk .bmc{background:color-mix(in srgb,var(--color-fg) 4%,transparent);border:1px solid color-mix(in srgb,var(--color-border-line) 70%,transparent);border-radius:10px;padding:8px 10px}
+.hq-brk .bmc.bye{border-style:dashed}
+.hq-brk .bmc.wfc{border-color:color-mix(in srgb,var(--color-bad) 25%,transparent)}
+.hq-brk .btr{display:flex;align-items:center;gap:7px;padding:3px 0;font-size:var(--cds-font-size-caption);color:var(--color-fg);min-width:0}
+.hq-brk .btr.me .btn2{font-weight:var(--cds-font-weight-medium)}
+.hq-brk .bseed{color:var(--color-fg-muted);font-variant-numeric:tabular-nums;min-width:24px;font-size:.78rem}
+.hq-brk .btn2{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.hq-brk .btn2 > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hq-brk .brec{color:var(--color-fg-muted);font-size:.74rem}
+.hq-brk .bch2{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.hq-brk .bclab{font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;color:var(--color-fg-muted)}
+.hq-brk .bvs{text-align:center;color:var(--color-fg-muted);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;padding:2px 0}
+.hq-brk .bwait{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);font-style:italic;padding:1px 0 3px}
+@media (max-width:700px){.hq-brk{grid-template-columns:1fr}}
 @keyframes hq-pulse{0%,100%{opacity:1}50%{opacity:.2}}
 .hq b.ok{color:var(--color-ok)}
 .hq b.bad{color:var(--color-bad)}
@@ -1528,53 +1543,86 @@ dash.calc('league-table', {
     const curWk2 = (window.__live && window.__live.week) || Number(window.DATA && window.DATA.week) || (g.data[0] && g.data[0].week) || 13;
     if (window.mwSel == null) window.mwSel = curWk2;
     const sel = window.mwSel;
-    const nav = box.append('div').attr('class', 'hq-wknav');
-    const navBtn = (lab3, dis3, go3) => {
-      const b5 = nav.append('button').attr('type', 'button').text(lab3);
-      if (dis3) b5.attr('disabled', '');
-      else b5.on('click', () => { window.mwSel = go3; dash.draw('thisweek-card'); });
+    const nav = box.append('div').attr('class', 'hq-wkstrip');
+    const wkBtn = (id5, lab5) => {
+      nav.append('button').attr('type', 'button')
+        .attr('class', 'wk' + (sel === id5 ? ' on' : '') + (id5 === curWk2 ? ' cur' : '') + (typeof id5 === 'number' && id5 < curWk2 ? ' past' : ''))
+        .text(lab5)
+        .on('click', () => { window.mwSel = id5; dash.draw('thisweek-card'); });
     };
-    navBtn('\u2039', sel === 1, sel === 'P' ? 17 : Math.max(1, Number(sel) - 1));
-    nav.append('span').attr('class', 'wklab').text(sel === 'P' ? 'Playoff picture' : 'Week ' + sel + (sel === curWk2 ? ' \u00b7 current' : ''));
-    navBtn('\u203a', sel === 'P', sel === 17 ? 'P' : Math.min(17, Number(sel) + 1));
-    if (sel !== curWk2) {
-      nav.append('button').attr('type', 'button').attr('class', 'wkcur').text('Current week')
-        .on('click', () => { window.mwSel = curWk2; dash.draw('thisweek-card'); });
-    }
+    for (let w5 = 1; w5 <= 17; w5++) wkBtn(w5, String(w5));
+    wkBtn('P', 'Playoffs');
+    requestAnimationFrame(() => {
+      const nd = nav.node();
+      const onEl = nd && nd.querySelector('.wk.on');
+      if (nd && onEl) nd.scrollLeft = Math.max(0, onEl.offsetLeft - nd.clientWidth / 2 + onEl.clientWidth / 2);
+    });
     const pct2 = (v2) => (v2 == null ? '\u2014' : Math.round(Number(v2)) + '%');
     if (sel === 'P') {
       const sd2 = dash.data('standings');
-      const od2 = dash.data('odds');
       const tl3 = dash.data('toilet');
       if (sd2.status !== 'ok') { box.append('p').attr('class', 'hq-sub').text('Standings not loaded yet.'); return; }
       const st2 = sd2.data.slice().sort((a2, b2) => (b2.wins - a2.wins) || (a2.losses - b2.losses));
-      const oRow = (t3) => ((od2.status === 'ok' ? (od2.data || []).find((x3) => x3.team === t3) : null) || {});
       const wRow = (t3) => ((tl3.status === 'ok' ? (tl3.data || []).find((x3) => x3.team === t3) : null) || {});
-      box.append('p').attr('class', 'hq-sub')
-        .text('If the season ended today: seeds from live records, odds from the 5,000-season sim.');
-      const sec = (title3) => { const d4 = box.append('div').attr('class', 'hq-po'); d4.append('div').attr('class', 'poh').text(title3); return d4; };
-      const teamLine = (host2, seedTxt, t3, sub3) => {
-        const row2 = host2.append('div').attr('class', 'por' + (t3 === vt ? ' me' : ''));
-        row2.append('span').attr('class', 'seed').text(seedTxt);
-        const ai2 = avatarImg(t3, 'hq-av-s');
-        if (ai2) row2.node().append(ai2);
-        row2.append('span').text(' ' + t3);
-        row2.append('span').attr('class', 'posub').text(sub3);
+      const wChip = (v5) => {
+        const s6 = document.createElement('span');
+        const n6 = Number(v5) || 0;
+        s6.className = 'chip ' + (n6 >= 50 ? 'bad' : n6 >= 20 ? 'mid' : 'lo');
+        s6.textContent = fmt.pct(v5 == null ? 0 : v5);
+        return s6;
       };
-      const byes = sec('First-round byes');
-      st2.slice(0, 2).forEach((s3, i2) => teamLine(byes, '#' + (i2 + 1), s3.team, s3.record + ' \u00b7 bye ' + pct2(s3.bye_pct) + ' \u00b7 title ' + pct2(s3.champ_pct)));
-      const r1 = sec('Round 1 \u00b7 Week 15');
-      [[2, 5], [3, 4]].forEach((pair2) => {
-        const aT = st2[pair2[0]], bT = st2[pair2[1]];
+      box.append('p').attr('class', 'hq-sub').text('If the season ended today \u00b7 seeds from live records, odds from the 5,000-season sim.');
+      const br4 = box.append('div').attr('class', 'hq-brk');
+      const col = (title5, sub5) => {
+        const c5 = br4.append('div').attr('class', 'bcol');
+        const h5 = c5.append('div').attr('class', 'bch');
+        h5.append('b').text(title5);
+        if (sub5) h5.append('span').text(' \u00b7 ' + sub5);
+        return c5;
+      };
+      const teamRow = (host5, s5, seed5, chipNode, chipLab) => {
+        const row5 = host5.append('div').attr('class', 'btr' + (s5.team === vt ? ' me' : ''));
+        row5.append('span').attr('class', 'bseed').text(seed5);
+        const av5 = avatarImg(s5.team, 'hq-av-s');
+        if (av5) row5.node().append(av5);
+        const nm5 = row5.append('span').attr('class', 'btn2');
+        nm5.append('span').text(s5.team);
+        nm5.append('span').attr('class', 'brec').text(s5.record);
+        const ch5 = row5.append('span').attr('class', 'bch2');
+        if (chipNode) { ch5.node().append(chipNode); ch5.append('span').attr('class', 'bclab').text(chipLab); }
+      };
+      const c1 = col('Round 1', 'Week 15');
+      const mcard = (ai5, bi5) => {
+        const aT = st2[ai5], bT = st2[bi5];
         if (!aT || !bT) return;
-        teamLine(r1, '#' + (pair2[0] + 1), aT.team, aT.record + ' \u00b7 semis ' + pct2(aT.semis_pct) + ' \u00b7 title ' + pct2(aT.champ_pct));
-        teamLine(r1, '#' + (pair2[1] + 1), bT.team, bT.record + ' \u00b7 semis ' + pct2(bT.semis_pct) + ' \u00b7 title ' + pct2(bT.champ_pct));
-        r1.append('div').attr('class', 'podiv');
+        const c5 = c1.append('div').attr('class', 'bmc');
+        teamRow(c5, aT, '#' + (ai5 + 1), oddsChip(aT.semis_pct), 'semis');
+        c5.append('div').attr('class', 'bvs').text('vs');
+        teamRow(c5, bT, '#' + (bi5 + 1), oddsChip(bT.semis_pct), 'semis');
+      };
+      mcard(2, 5);
+      mcard(3, 4);
+      const c2 = col('Semifinals', 'Week 16');
+      [0, 1].forEach((i5) => {
+        const s5 = st2[i5];
+        if (!s5) return;
+        const c6 = c2.append('div').attr('class', 'bmc bye');
+        teamRow(c6, s5, '#' + (i5 + 1), oddsChip(s5.finals_pct), 'final');
+        c6.append('div').attr('class', 'bwait').text('first-round bye \u00b7 awaits a Round 1 winner');
       });
-      const wz = sec('Waffle House zone');
-      st2.slice(6).forEach((s3, i2) => teamLine(wz, '#' + (i2 + 7), s3.team, s3.record + ' \u00b7 Waffle House ' + pct2(wRow(s3.team).waffle_rr_pct)));
-      box.append('p').attr('class', 'hq-sub')
-        .text('Round 1 Week 15, semis Week 16, title game Week 17 \u00b7 seeds still move until Week 14 ends.');
+      const c3 = col('Title game', 'Week 17');
+      const fc = c3.append('div').attr('class', 'bmc fin');
+      fc.append('div').attr('class', 'bwait').text('top title odds in the sim');
+      st2.slice().sort((x5, y5) => (Number(y5.champ_pct) || 0) - (Number(x5.champ_pct) || 0)).slice(0, 3)
+        .forEach((s5) => teamRow(fc, s5, '#' + (st2.indexOf(s5) + 1), oddsChip(s5.champ_pct), 'title'));
+      const wf = box.append('div').attr('class', 'hq-brk wfz');
+      const cw5 = wf.append('div').attr('class', 'bcol');
+      const h6 = cw5.append('div').attr('class', 'bch');
+      h6.append('b').text('Waffle House zone');
+      h6.append('span').text(' \u00b7 the bottom four are playing for their lives');
+      const wc5 = cw5.append('div').attr('class', 'bmc wfc');
+      st2.slice(6).forEach((s5, i5) => teamRow(wc5, s5, '#' + (i5 + 7), wChip(wRow(s5.team).waffle_rr_pct), 'waffle'));
+      box.append('p').attr('class', 'hq-sub').text('Round 1 Week 15, semis Week 16, title game Week 17 \u00b7 seeds still move until Week 14 ends.');
       return;
     }
     if (sel !== curWk2) {
@@ -1679,9 +1727,17 @@ dash.calc('league-table', {
         };
         sideH(ta2, false);
         sideH(tb2, true);
-        if (!past) {
-          const sub4 = wrap2.append('div').style('display', 'flex').style('justify-content', 'space-between')
-            .style('margin-top', '3px').style('font-size', 'var(--cds-font-size-caption)').style('color', 'var(--color-fg-muted)');
+        const shareA = totA + totB > 0 ? 100 * totA / (totA + totB) : 50;
+        const bar2 = wrap2.append('div').style('display', 'flex').style('height', '7px')
+          .style('border-radius', '999px').style('overflow', 'hidden').style('margin-top', '4px');
+        bar2.append('div').style('width', (past ? shareA : waPct) + '%').style('background', dash.colors[0]);
+        bar2.append('div').style('flex', '1').style('background', 'var(--cds-chart-muted)');
+        const sub4 = wrap2.append('div').style('display', 'flex').style('justify-content', past ? 'center' : 'space-between')
+          .style('margin-top', '3px').style('font-size', 'var(--cds-font-size-caption)').style('color', 'var(--color-fg-muted)');
+        if (past) {
+          const mg5 = Math.abs(totA - totB);
+          sub4.append('span').text((totA === totB ? 'Dead tie' : (totA > totB ? ta2 : tb2) + ' by ' + mg5.toFixed(2)) + ' \u00b7 Final');
+        } else {
           sub4.append('span').text('proj ' + totA.toFixed(2));
           sub4.append('span').text('proj ' + totB.toFixed(2));
         }
