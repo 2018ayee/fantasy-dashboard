@@ -207,6 +207,19 @@ body{margin:0;padding:18px 14px 40px;background:var(--color-bg);color:var(--colo
 .hq-lu .tot2{padding-top:3px;border-top:1px solid var(--color-border-line);color:var(--color-fg)}
 .hq-lu .tot2 b{font-variant-numeric:tabular-nums}
 .hq-lu .rc.tot2{text-align:right}
+.hq-wknav{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap}
+.hq-wknav button{border:1px solid var(--color-border-line);background:none;color:var(--color-fg);border-radius:8px;padding:2px 12px;font:inherit;cursor:pointer}
+.hq-wknav button:disabled{opacity:.3;cursor:default}
+.hq-wknav .wklab{font-weight:var(--cds-font-weight-medium);color:var(--color-fg);min-width:150px;text-align:center}
+.hq-wknav .wkcur{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.hq-po{background:color-mix(in srgb,var(--color-fg) 4%,transparent);border-radius:10px;padding:10px 14px}
+.hq-po .poh{font-weight:var(--cds-font-weight-medium);color:var(--color-fg);margin-bottom:5px}
+.hq-po .por{display:flex;align-items:center;gap:7px;padding:3px 0;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.hq-po .por.me{color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
+.hq-po .seed{color:var(--color-fg-muted);font-variant-numeric:tabular-nums;min-width:24px}
+.hq-po .posub{margin-left:auto;color:var(--color-fg-muted);font-weight:400;text-align:right}
+.hq-po .podiv{border-bottom:1px dashed var(--color-border-line);margin:4px 0}
+.hq-po .podiv:last-child{display:none}
 @keyframes hq-pulse{0%,100%{opacity:1}50%{opacity:.2}}
 .hq b.ok{color:var(--color-ok)}
 .hq b.bad{color:var(--color-bad)}
@@ -1512,6 +1525,212 @@ dash.calc('league-table', {
     const mine = g.data.filter((r) => r.team_a === vt || r.team_b === vt);
     const rows = mine.concat(g.data.filter((r) => !mine.includes(r)));
     const box = d3.select(el).append('div').style('display', 'flex').style('flex-direction', 'column').style('gap', '10px');
+    const curWk2 = (window.__live && window.__live.week) || Number(window.DATA && window.DATA.week) || (g.data[0] && g.data[0].week) || 13;
+    if (window.mwSel == null) window.mwSel = curWk2;
+    const sel = window.mwSel;
+    const nav = box.append('div').attr('class', 'hq-wknav');
+    const navBtn = (lab3, dis3, go3) => {
+      const b5 = nav.append('button').attr('type', 'button').text(lab3);
+      if (dis3) b5.attr('disabled', '');
+      else b5.on('click', () => { window.mwSel = go3; dash.draw('thisweek-card'); });
+    };
+    navBtn('\u2039', sel === 1, sel === 'P' ? 17 : Math.max(1, Number(sel) - 1));
+    nav.append('span').attr('class', 'wklab').text(sel === 'P' ? 'Playoff picture' : 'Week ' + sel + (sel === curWk2 ? ' \u00b7 current' : ''));
+    navBtn('\u203a', sel === 'P', sel === 17 ? 'P' : Math.min(17, Number(sel) + 1));
+    if (sel !== curWk2) {
+      nav.append('button').attr('type', 'button').attr('class', 'wkcur').text('Current week')
+        .on('click', () => { window.mwSel = curWk2; dash.draw('thisweek-card'); });
+    }
+    const pct2 = (v2) => (v2 == null ? '\u2014' : Math.round(Number(v2)) + '%');
+    if (sel === 'P') {
+      const sd2 = dash.data('standings');
+      const od2 = dash.data('odds');
+      const tl3 = dash.data('toilet');
+      if (sd2.status !== 'ok') { box.append('p').attr('class', 'hq-sub').text('Standings not loaded yet.'); return; }
+      const st2 = sd2.data.slice().sort((a2, b2) => (b2.wins - a2.wins) || (a2.losses - b2.losses));
+      const oRow = (t3) => ((od2.status === 'ok' ? (od2.data || []).find((x3) => x3.team === t3) : null) || {});
+      const wRow = (t3) => ((tl3.status === 'ok' ? (tl3.data || []).find((x3) => x3.team === t3) : null) || {});
+      box.append('p').attr('class', 'hq-sub')
+        .text('If the season ended today: seeds from live records, odds from the 5,000-season sim.');
+      const sec = (title3) => { const d4 = box.append('div').attr('class', 'hq-po'); d4.append('div').attr('class', 'poh').text(title3); return d4; };
+      const teamLine = (host2, seedTxt, t3, sub3) => {
+        const row2 = host2.append('div').attr('class', 'por' + (t3 === vt ? ' me' : ''));
+        row2.append('span').attr('class', 'seed').text(seedTxt);
+        const ai2 = avatarImg(t3, 'hq-av-s');
+        if (ai2) row2.node().append(ai2);
+        row2.append('span').text(' ' + t3);
+        row2.append('span').attr('class', 'posub').text(sub3);
+      };
+      const byes = sec('First-round byes');
+      st2.slice(0, 2).forEach((s3, i2) => teamLine(byes, '#' + (i2 + 1), s3.team, s3.record + ' \u00b7 bye ' + pct2(s3.bye_pct) + ' \u00b7 title ' + pct2(s3.champ_pct)));
+      const r1 = sec('Round 1 \u00b7 Week 15');
+      [[2, 5], [3, 4]].forEach((pair2) => {
+        const aT = st2[pair2[0]], bT = st2[pair2[1]];
+        if (!aT || !bT) return;
+        teamLine(r1, '#' + (pair2[0] + 1), aT.team, aT.record + ' \u00b7 semis ' + pct2(aT.semis_pct) + ' \u00b7 title ' + pct2(aT.champ_pct));
+        teamLine(r1, '#' + (pair2[1] + 1), bT.team, bT.record + ' \u00b7 semis ' + pct2(bT.semis_pct) + ' \u00b7 title ' + pct2(bT.champ_pct));
+        r1.append('div').attr('class', 'podiv');
+      });
+      const wz = sec('Waffle House zone');
+      st2.slice(6).forEach((s3, i2) => teamLine(wz, '#' + (i2 + 7), s3.team, s3.record + ' \u00b7 Waffle House ' + pct2(wRow(s3.team).waffle_rr_pct)));
+      box.append('p').attr('class', 'hq-sub')
+        .text('Round 1 Week 15, semis Week 16, title game Week 17 \u00b7 seeds still move until Week 14 ends.');
+      return;
+    }
+    if (sel !== curWk2) {
+      const w = Number(sel);
+      window.mwCache = window.mwCache || {};
+      const ck = 'w' + w;
+      const ent = window.mwCache[ck];
+      if (!ent || !ent.ready) {
+        box.append('p').attr('class', 'hq-sub').text('Loading Week ' + w + ' from Sleeper\u2026');
+        if (!ent) {
+          window.mwCache[ck] = { ready: false };
+          (async () => {
+            try {
+              const L2 = window.__live = window.__live || {};
+              if (!L2.rmap) {
+                const [rr3, ur3] = await Promise.all([
+                  fetch('https://api.sleeper.app/v1/league/' + window.DATA.leagueId + '/rosters'),
+                  fetch('https://api.sleeper.app/v1/league/' + window.DATA.leagueId + '/users')
+                ]);
+                const rj3 = await rr3.json(), uj3 = await ur3.json();
+                const un3 = {};
+                uj3.forEach((u3) => { un3[u3.user_id] = u3.display_name; });
+                L2.rmap = {};
+                rj3.forEach((r3) => { L2.rmap[r3.roster_id] = un3[r3.owner_id]; });
+              }
+              const mj2 = await fetch('https://api.sleeper.app/v1/league/' + window.DATA.leagueId + '/matchups/' + w).then((r3) => (r3.ok ? r3.json() : null));
+              window.mwCache[ck] = { ready: true, mj: mj2, err: !Array.isArray(mj2) };
+            } catch (e3) { window.mwCache[ck] = { ready: true, err: true }; }
+            dash.draw('thisweek-card');
+          })();
+        }
+        return;
+      }
+      if (ent.err) { box.append('p').attr('class', 'hq-sub').text('Could not load Week ' + w + ' from Sleeper.'); return; }
+      const L2 = window.__live || {};
+      const rmap2 = L2.rmap || {};
+      const past = w < curWk2;
+      const cal2 = dash.data('calc');
+      const cwx2 = cal2.status === 'ok' && cal2.data && cal2.data.weeks ? cal2.data.weeks.indexOf(w) : -1;
+      const cval = (pid3) => {
+        const c3 = cal2.status === 'ok' && cal2.data && cal2.data.players ? cal2.data.players[pid3] : null;
+        if (!c3 || cwx2 < 0 || !c3.m || !(c3.m[cwx2] > 0)) return 0;
+        const av3 = c3.a && c3.a[cwx2] != null ? c3.a[cwx2] : 1;
+        return c3.m[cwx2] * av3;
+      };
+      const byPid2 = {};
+      players.forEach((p3) => { byPid2[p3.pid] = p3; });
+      const pm2 = L2.pmeta || {};
+      const nameOf2 = (pid3) => (byPid2[pid3] ? byPid2[pid3].player : (pm2[pid3] ? ((pm2[pid3].first_name || '') + ' ' + (pm2[pid3].last_name || '')).trim() : '#' + pid3));
+      const posOf2 = (pid3) => (byPid2[pid3] ? byPid2[pid3].pos : ((pm2[pid3] && pm2[pid3].position) || 'WR'));
+      const pickBB = (sl3) => {
+        const ps2 = sl3.slice().sort((a3, b3) => b3.v - a3.v);
+        const grp2 = { QB: [], RB: [], WR: [], TE: [] };
+        ps2.forEach((x3) => (grp2[x3.pos] || grp2.WR).push(x3));
+        const st3 = [];
+        const used2 = new Set();
+        const take2 = (arr2, n2, slot2) => arr2.slice(0, n2).forEach((x3) => { st3.push([slot2, x3]); used2.add(x3); });
+        take2(grp2.QB, 1, 'QB'); take2(grp2.RB, 2, 'RB'); take2(grp2.WR, 2, 'WR'); take2(grp2.TE, 1, 'TE');
+        take2(ps2.filter((x3) => !used2.has(x3) && x3.pos !== 'QB'), 2, 'FLX');
+        return { starters: st3, bench: ps2.filter((x3) => !used2.has(x3)) };
+      };
+      const byMid2 = {};
+      ent.mj.forEach((m3) => { if (m3.matchup_id != null) (byMid2[m3.matchup_id] = byMid2[m3.matchup_id] || []).push(m3); });
+      const pairs2 = Object.values(byMid2).filter((x3) => x3.length === 2);
+      pairs2.sort((x3, y3) => {
+        const hasV = (pp3) => ((rmap2[pp3[0].roster_id] === vt || rmap2[pp3[1].roster_id] === vt) ? 0 : 1);
+        return hasV(x3) - hasV(y3);
+      });
+      box.append('p').attr('class', 'hq-sub')
+        .text(past ? 'Final best-ball scores.' : 'Projected from the model\u2019s forward means \u00b7 win odds are rough pregame numbers.');
+      for (const pr3 of pairs2) {
+        const ma = pr3[0], mb = pr3[1];
+        const ta2 = rmap2[ma.roster_id] || ('Roster ' + ma.roster_id);
+        const tb2 = rmap2[mb.roster_id] || ('Roster ' + mb.roster_id);
+        const slate = (m4) => (m4.players || []).map((pid3) => ({ pid: pid3, name: nameOf2(pid3), pos: posOf2(pid3), v: past ? (m4.players_points && m4.players_points[pid3] != null ? Number(m4.players_points[pid3]) : 0) : Math.round(cval(pid3) * 100) / 100 }));
+        const sA2 = slate(ma), sB2 = slate(mb);
+        const A3 = pickBB(sA2), B3 = pickBB(sB2);
+        const sumSt = (x3) => Math.round(x3.starters.reduce((s4, y4) => s4 + (y4[1] ? y4[1].v : 0), 0) * 100) / 100;
+        const totA = past && Number(ma.points) > 0 ? Number(ma.points) : sumSt(A3);
+        const totB = past && Number(mb.points) > 0 ? Number(mb.points) : sumSt(B3);
+        const waPct = Math.round(100 * phi((totA - totB) / 35));
+        const key2 = 'wk' + w + ':' + ta2;
+        const isMine2 = ta2 === vt || tb2 === vt;
+        const wrap2 = box.append('div').attr('class', 'hq-m' + (isMine2 ? ' me' : '')).attr('tabindex', 0).attr('role', 'button')
+          .attr('aria-expanded', openGames.has(key2) ? 'true' : 'false');
+        const head2 = wrap2.append('div').style('display', 'flex').style('justify-content', 'space-between').style('gap', '8px')
+          .style('font-size', 'var(--cds-font-size-caption)').style('color', 'var(--color-fg-muted)');
+        const sideH = (t4, right4) => {
+          const sp4 = head2.append('span');
+          const av4 = avatarImg(t4, 'hq-av-s');
+          if (av4) sp4.node().append(av4);
+          sp4.append('span').attr('class', 'tn' + (t4 === vt ? ' me' : '')).text(t4 + ' ');
+          if (past) {
+            const tot4 = t4 === ta2 ? totA : totB;
+            const won4 = t4 === ta2 ? totA > totB : totB > totA;
+            sp4.append('b').attr('class', won4 ? 'ok' : 'bad').text(tot4.toFixed(2));
+          } else {
+            const wp4 = t4 === ta2 ? waPct : 100 - waPct;
+            sp4.append('span').attr('class', wp4 > 50 ? 'up' : wp4 < 50 ? 'down' : null).text(fmt.pct(wp4));
+          }
+          if (right4) sp4.append('span').attr('class', 'chev').text(' ' + (openGames.has(key2) ? '\u25be' : '\u25b8'));
+        };
+        sideH(ta2, false);
+        sideH(tb2, true);
+        if (!past) {
+          const sub4 = wrap2.append('div').style('display', 'flex').style('justify-content', 'space-between')
+            .style('margin-top', '3px').style('font-size', 'var(--cds-font-size-caption)').style('color', 'var(--color-fg-muted)');
+          sub4.append('span').text('proj ' + totA.toFixed(2));
+          sub4.append('span').text('proj ' + totB.toFixed(2));
+        }
+        if (openGames.has(key2)) {
+          const mx2 = wrap2.append('div').attr('class', 'hq-lu');
+          mx2.append('div').attr('class', 'mh').text(ta2);
+          mx2.append('div');
+          mx2.append('div').attr('class', 'mh').style('text-align', 'right').text(tb2);
+          const cell2 = (host3, item, right4) => {
+            const c4 = host3.append('div').attr('class', 'pc');
+            if (!item) { c4.append('span').attr('class', 'nm').text('\u2014'); return; }
+            const nm4 = c4.append('span').attr('class', 'nm');
+            if (right4) { c4.style('flex-direction', 'row-reverse'); nm4.style('text-align', 'right'); }
+            nm4.node().append(pnameEl(item.name, item.pid));
+            const v4 = c4.append('span').attr('class', 'vals');
+            if (past) v4.append('b').text(item.v.toFixed(2));
+            else v4.append('span').text(item.v.toFixed(2));
+          };
+          const n3 = Math.max(A3.starters.length, B3.starters.length);
+          for (let i4 = 0; i4 < n3; i4++) {
+            const a4 = A3.starters[i4], b4 = B3.starters[i4];
+            cell2(mx2.append('div').attr('class', 'lc'), a4 && a4[1], false);
+            mx2.append('div').attr('class', 'slot slot-' + (a4 ? a4[0] : (b4 ? b4[0] : 'BN'))).text(a4 ? a4[0] : (b4 ? b4[0] : ''));
+            cell2(mx2.append('div').attr('class', 'rc'), b4 && b4[1], true);
+          }
+          const totL2 = mx2.append('div').attr('class', 'lc tot2');
+          totL2.append('b').text(totA.toFixed(2));
+          mx2.append('div').attr('class', 'slot slot-BN').text('TOT');
+          const totR2 = mx2.append('div').attr('class', 'rc tot2');
+          totR2.append('b').text(totB.toFixed(2));
+          const bn3 = Math.max(A3.bench.length, B3.bench.length);
+          if (bn3) {
+            mx2.append('div').attr('class', 'bh').text('Bench');
+            for (let i4 = 0; i4 < bn3; i4++) {
+              cell2(mx2.append('div').attr('class', 'lc bn'), A3.bench[i4], false);
+              mx2.append('div').attr('class', 'slot slot-BN').text('BN');
+              cell2(mx2.append('div').attr('class', 'rc bn'), B3.bench[i4], true);
+            }
+          }
+        }
+        wrap2.on('click', (ev4) => {
+          if (ev4.target.closest && ev4.target.closest('.hq-lu')) return;
+          if (window.getSelection && String(window.getSelection())) return;
+          if (openGames.has(key2)) openGames.delete(key2); else openGames.add(key2);
+          dash.draw('thisweek-card');
+        });
+      }
+      return;
+    }
     const asof = g.data[0] && g.data[0].asof;
     const topbar = box.append('div').style('display', 'flex').style('justify-content', 'space-between')
       .style('align-items', 'center').style('gap', '8px');
@@ -2177,7 +2396,14 @@ dash.calc('league-table', {
     if (L.pulling || !window.DATA) return;
     L.pulling = true; if (!window.__holdPaint) dash.draw('thisweek-card');
     try {
-      const wk = DATA.week;
+      let wk = DATA.week;
+      try {
+        const st0 = await fetch('https://api.sleeper.app/v1/state/nfl').then((r0) => (r0.ok ? r0.json() : null));
+        const sw0 = st0 ? Number(st0.display_week || st0.week) : 0;
+        if (st0 && sw0 >= 1 && sw0 <= 17 && (!st0.season_type || st0.season_type === 'regular')) wk = sw0;
+      } catch (e0) {}
+      L.week = wk;
+      const roll = wk !== DATA.week;
       const [mr, sr, pr] = await Promise.all([
         fetch('https://api.sleeper.app/v1/league/' + DATA.leagueId + '/matchups/' + wk),
         fetch('https://api.sleeper.app/scores/nfl/regular/2026/' + wk),
@@ -2218,7 +2444,7 @@ dash.calc('league-table', {
       });
       // roster sync: waiver adds, drops and trades land without waiting for the weekly rebuild
       try {
-        if (!L.rmap) {
+        {
           const [rr2, ur2] = await Promise.all([
             fetch('https://api.sleeper.app/v1/league/' + DATA.leagueId + '/rosters'),
             fetch('https://api.sleeper.app/v1/league/' + DATA.leagueId + '/users')
@@ -2228,7 +2454,13 @@ dash.calc('league-table', {
             const uname = {};
             uj2.forEach((u2) => { uname[u2.user_id] = u2.display_name; });
             L.rmap = {};
-            rj2.forEach((r2) => { L.rmap[r2.roster_id] = uname[r2.owner_id]; });
+            L.recs = {};
+            rj2.forEach((r2) => {
+              const nm0 = uname[r2.owner_id];
+              L.rmap[r2.roster_id] = nm0;
+              const s9 = r2.settings || {};
+              if (nm0 && s9.wins != null) L.recs[nm0] = { w: Number(s9.wins) || 0, l: Number(s9.losses) || 0 };
+            });
           }
         }
         if (L.rmap) {
@@ -2251,6 +2483,37 @@ dash.calc('league-table', {
           DATA.players = DATA.players.filter((p2) => !teamsSeen.has(p2.team) || want[p2.pid]);
         }
       } catch (e2) { console.error(e2); }
+      if (L.recs) {
+        let chg = false;
+        DATA.standings = DATA.standings.map((s2) => {
+          const rc = L.recs[s2.team];
+          if (!rc || (rc.w === s2.wins && rc.l === s2.losses)) return s2;
+          chg = true;
+          return Object.assign({}, s2, { wins: rc.w, losses: rc.l, record: rc.w + '-' + rc.l });
+        });
+        if (chg) {
+          DATA.standings.sort((a2, b2) => (b2.wins - a2.wins) || (a2.losses - b2.losses));
+          window.dashData.standings = DATA.standings;
+        }
+      }
+      if (roll) {
+        // the pipeline has not caught up: advance the week from Sleeper directly
+        const cwx = DATA.calc && DATA.calc.weeks ? DATA.calc.weeks.indexOf(wk) : -1;
+        DATA.players = DATA.players.map((p0) => {
+          const sl0 = p0.pid in slp ? slp[p0.pid] : 0;
+          const c0 = DATA.calc && DATA.calc.players ? DATA.calc.players[p0.pid] : null;
+          const pj0 = c0 && cwx >= 0 && c0.m && c0.m[cwx] > 0 ? Math.round(c0.m[cwx] * 100) / 100 : sl0;
+          return Object.assign({}, p0, { proj: pj0, slp: sl0, pts: 0, state: 'upcoming' });
+        });
+        const gm2 = {};
+        sj.forEach((g0) => {
+          const md0 = g0.metadata || {};
+          const h0 = md0.home_team, a0 = md0.away_team;
+          const k0 = Number(g0.start_time) || null;
+          if (h0 && a0) { gm2[h0] = { opp: 'vs ' + a0, kick: k0 }; gm2[a0] = { opp: '@ ' + h0, kick: k0 }; }
+        });
+        if (Object.keys(gm2).length) { DATA.games = gm2; window.dashData.games = gm2; }
+      }
       const players = DATA.players.map((p) => {
         const q = Object.assign({}, p);
         if (p.pid in pts) q.pts = Math.round(pts[p.pid] * 100) / 100;
@@ -2275,6 +2538,27 @@ dash.calc('league-table', {
         return q;
       });
       const val = (p) => (p.state === 'final' ? Number(p.pts) : p.state === 'live' ? Math.max(Number(p.pts), Number(p.proj)) : Number(p.proj) * (AVAIL[p.inj] != null ? AVAIL[p.inj] : 1));
+      if (roll && L.rmap) {
+        const phi0 = (x) => {
+          const t2 = 1 / (1 + 0.2316419 * Math.abs(x));
+          const d3 = 0.3989423 * Math.exp(-x * x / 2);
+          const pr0 = d3 * t2 * (0.3193815 + t2 * (-0.3565638 + t2 * (1.781478 + t2 * (-1.821256 + t2 * 1.330274))));
+          return x > 0 ? 1 - pr0 : pr0;
+        };
+        const byMid = {};
+        mj.forEach((m2) => { if (m2.matchup_id != null) (byMid[m2.matchup_id] = byMid[m2.matchup_id] || []).push(m2); });
+        const rows0 = [];
+        Object.values(byMid).forEach((pr2) => {
+          if (pr2.length !== 2) return;
+          const ta = L.rmap[pr2[0].roster_id], tb = L.rmap[pr2[1].roster_id];
+          if (!ta || !tb) return;
+          const pa = bb(players.filter((p2) => p2.team === ta), val);
+          const pb2 = bb(players.filter((p2) => p2.team === tb), val);
+          const wa = Math.round(1000 * phi0((pa - pb2) / 35)) / 10;
+          rows0.push({ week: wk, team_a: ta, team_b: tb, win_a_pct: wa, win_b_pct: Math.round(10 * (100 - wa)) / 10, proj_a: pa, proj_b: pb2, live_a: 0, live_b: 0, asof: new Date().toISOString() });
+        });
+        if (rows0.length) { DATA.matchups = rows0; DATA.week = wk; }
+      }
       window.dashData.matchdetail = players;
       window.dashData.matchups = DATA.matchups.map((r) => {
         const q = Object.assign({}, r);
