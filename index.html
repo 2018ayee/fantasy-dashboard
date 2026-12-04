@@ -1703,7 +1703,13 @@ dash.calc('league-table', {
         const sumSt = (x3) => Math.round(x3.starters.reduce((s4, y4) => s4 + (y4[1] ? y4[1].v : 0), 0) * 100) / 100;
         const totA = past && Number(ma.points) > 0 ? Number(ma.points) : sumSt(A3);
         const totB = past && Number(mb.points) > 0 ? Number(mb.points) : sumSt(B3);
-        const waPct = Math.round(100 * phi((totA - totB) / 35));
+        const sdMap9 = cal2.status === 'ok' && cal2.data ? cal2.data.sd : null;
+        const simList9 = (m4) => (m4.players || []).map((pid3) => {
+          const c3 = cal2.status === 'ok' && cal2.data && cal2.data.players ? cal2.data.players[pid3] : null;
+          return { pos: posOf2(pid3), mu: c3 && cwx2 >= 0 && c3.m ? c3.m[cwx2] : 0, av: c3 && cwx2 >= 0 && c3.a ? c3.a[cwx2] : 0 };
+        });
+        const waPct = past ? (totA >= totB ? 100 : 0)
+          : (window.__simBB && cwx2 >= 0 ? Math.round(window.__simBB(simList9(ma), simList9(mb), sdMap9, 600)) : Math.round(100 * phi((totA - totB) / 35)));
         const key2 = 'wk' + w + ':' + ta2;
         const isMine2 = ta2 === vt || tb2 === vt;
         const wrap2 = box.append('div').attr('class', 'hq-m' + (isMine2 ? ' me' : '')).attr('tabindex', 0).attr('role', 'button')
@@ -2450,6 +2456,53 @@ dash.calc('league-table', {
     return Math.round(g.QB.slice(0, 1).concat(g.RB.slice(0, 2), g.WR.slice(0, 2), g.TE.slice(0, 1), fx.slice(0, 2))
       .reduce((s, v) => s + v, 0) * 100) / 100;
   };
+  // Monte Carlo best-ball matchup odds, same machinery as the weekly model:
+  // Gamma(mu, sd=a+b*mu) weekly scores, Bernoulli availability, QB/2RB/2WR/TE/2FLX operator.
+  window.__simBB = (listA, listB, sdMap, N) => {
+    N = N || 800;
+    let spare = null;
+    const nrm = () => {
+      if (spare != null) { const s0 = spare; spare = null; return s0; }
+      let u0, v0, s0;
+      do { u0 = Math.random() * 2 - 1; v0 = Math.random() * 2 - 1; s0 = u0 * u0 + v0 * v0; } while (s0 >= 1 || s0 === 0);
+      const m0 = Math.sqrt(-2 * Math.log(s0) / s0);
+      spare = v0 * m0;
+      return u0 * m0;
+    };
+    const gam = (shape, scale) => {
+      if (shape < 1) return gam(shape + 1, scale) * Math.pow(Math.random(), 1 / shape);
+      const d0 = shape - 1 / 3, c0 = 1 / Math.sqrt(9 * d0);
+      for (;;) {
+        let x0, v0;
+        do { x0 = nrm(); v0 = 1 + c0 * x0; } while (v0 <= 0);
+        v0 = v0 * v0 * v0;
+        const u0 = Math.random();
+        if (u0 < 1 - 0.0331 * x0 * x0 * x0 * x0) return d0 * v0 * scale;
+        if (Math.log(u0) < 0.5 * x0 * x0 + d0 * (1 - v0 + Math.log(v0))) return d0 * v0 * scale;
+      }
+    };
+    const prep = (ls) => ls.map((x0) => {
+      const mu = Math.max(0.5, Number(x0.mu) || 0);
+      const sf = (sdMap && sdMap[x0.pos]) || [3, 0.4];
+      const sd = sf[0] + sf[1] * mu;
+      return { pos: x0.pos, av: Math.max(0, Math.min(1, Number(x0.av) || 0)), shape: (mu / sd) * (mu / sd), scale: sd * sd / mu };
+    }).filter((x0) => x0.av > 0.01);
+    const pA = prep(listA), pB = prep(listB);
+    const score = (pp) => {
+      const g0 = { QB: [], RB: [], WR: [], TE: [] };
+      for (const x0 of pp) {
+        const v0 = Math.random() < x0.av ? gam(x0.shape, x0.scale) : 0;
+        (g0[x0.pos] || g0.WR).push(v0);
+      }
+      for (const k0 in g0) g0[k0].sort((m0, n0) => n0 - m0);
+      const fx = g0.RB.slice(2).concat(g0.WR.slice(2), g0.TE.slice(1)).sort((m0, n0) => n0 - m0);
+      return (g0.QB[0] || 0) + (g0.RB[0] || 0) + (g0.RB[1] || 0) + (g0.WR[0] || 0) + (g0.WR[1] || 0) + (g0.TE[0] || 0) + (fx[0] || 0) + (fx[1] || 0);
+    };
+    let w0 = 0;
+    for (let i0 = 0; i0 < N; i0++) if (score(pA) >= score(pB)) w0++;
+    return 100 * w0 / N;
+  };
+
   async function pullLive() {
     const L = window.__live;
     if (L.pulling || !window.DATA) return;
@@ -2611,12 +2664,6 @@ dash.calc('league-table', {
       });
       const val = (p) => (p.state === 'final' ? Number(p.pts) : p.state === 'live' ? Math.max(Number(p.pts), Number(p.proj)) : Number(p.proj) * (AVAIL[p.inj] != null ? AVAIL[p.inj] : 1));
       if (roll && L.rmap) {
-        const phi0 = (x) => {
-          const t2 = 1 / (1 + 0.2316419 * Math.abs(x));
-          const d3 = 0.3989423 * Math.exp(-x * x / 2);
-          const pr0 = d3 * t2 * (0.3193815 + t2 * (-0.3565638 + t2 * (1.781478 + t2 * (-1.821256 + t2 * 1.330274))));
-          return x > 0 ? 1 - pr0 : pr0;
-        };
         const byMid = {};
         mj.forEach((m2) => { if (m2.matchup_id != null) (byMid[m2.matchup_id] = byMid[m2.matchup_id] || []).push(m2); });
         const rows0 = [];
@@ -2626,7 +2673,10 @@ dash.calc('league-table', {
           if (!ta || !tb) return;
           const pa = bb(players.filter((p2) => p2.team === ta), val);
           const pb2 = bb(players.filter((p2) => p2.team === tb), val);
-          const wa = Math.round(1000 * phi0((pa - pb2) / 35)) / 10;
+          const avOf = (p2) => (Number(p2.proj) <= 0 ? 0 : ({ Out: 0, IR: 0.05, Doubtful: 0.25, Sus: 0, PUP: 0.05, Questionable: 0.78 })[p2.inj] != null ? ({ Out: 0, IR: 0.05, Doubtful: 0.25, Sus: 0, PUP: 0.05, Questionable: 0.78 })[p2.inj] : 0.96);
+          const mkList = (t3) => players.filter((p2) => p2.team === t3).map((p2) => ({ pos: p2.pos, mu: p2.proj, av: avOf(p2) }));
+          const sdMap = DATA.calc && DATA.calc.sd ? DATA.calc.sd : null;
+          const wa = Math.round(10 * window.__simBB(mkList(ta), mkList(tb), sdMap, 1000)) / 10;
           rows0.push({ week: wk, team_a: ta, team_b: tb, win_a_pct: wa, win_b_pct: Math.round(10 * (100 - wa)) / 10, proj_a: pa, proj_b: pb2, live_a: 0, live_b: 0, asof: new Date().toISOString() });
         });
         if (rows0.length) { DATA.matchups = rows0; DATA.week = wk; }
