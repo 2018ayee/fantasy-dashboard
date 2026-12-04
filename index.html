@@ -2182,7 +2182,10 @@ dash.calc('league-table', {
       const cw = pl.state === 'final' ? (Number(pl.pts) > Number(pl.proj) ? 'ok' : Number(pl.pts) < Number(pl.proj) ? 'bad' : '') : 'golive';
       tile('This week', Number(pl.pts).toFixed(2), (pl.state === 'final' ? 'Final' : 'Live') + (pl.proj != null ? ' \u00b7 proj. ' + Number(pl.proj).toFixed(2) : ''), cw);
     } else if (pl && pl.proj != null) {
-      tile('This week', Number(pl.proj).toFixed(2), 'proj.');
+      const gmv = dash.data('games');
+      const onBye = gmv.status === 'ok' && gmv.data && nfl && !gmv.data[nfl];
+      if (onBye) tile('This week', 'BYE', 'no game');
+      else tile('This week', Number(pl.proj).toFixed(2), 'proj.');
     }
     cd.append(tiles);
     const say = [];
@@ -2493,11 +2496,20 @@ dash.calc('league-table', {
       });
       window.__live.info = info;
       const slp = {};
+      const injLive = {};
       if (pj) (Array.isArray(pj) ? pj : Object.values(pj)).forEach((it) => {
         const pid = it && (it.player_id != null ? it.player_id : it.player);
         const v = it && it.stats && it.stats.pts_ppr;
         if (pid != null && v != null) slp[String(pid)] = Number(v);
+        if (pid != null && it && typeof it.player === 'object' && it.player) injLive[String(pid)] = it.player.injury_status || '';
       });
+      const hasGame = new Set();
+      (sj || []).forEach((g0) => {
+        const md0 = g0.metadata || {};
+        if (md0.home_team) hasGame.add(md0.home_team);
+        if (md0.away_team) hasGame.add(md0.away_team);
+      });
+      const byeKnown = hasGame.size >= 10;
       // roster sync: waiver adds, drops and trades land without waiting for the weekly rebuild
       try {
         {
@@ -2570,6 +2582,9 @@ dash.calc('league-table', {
         });
         if (Object.keys(gm2).length) { DATA.games = gm2; window.dashData.games = gm2; }
       }
+      if (Object.keys(injLive).length > 50) {
+        DATA.players.forEach((p0) => { if (p0.pid in injLive && p0.inj !== injLive[p0.pid]) p0.inj = injLive[p0.pid]; });
+      }
       const players = DATA.players.map((p) => {
         const q = Object.assign({}, p);
         if (p.pid in pts) q.pts = Math.round(pts[p.pid] * 100) / 100;
@@ -2591,6 +2606,7 @@ dash.calc('league-table', {
           q.proj = base;
           if (sl === 0 && p.slp >= 3) { q.proj = 0; if (!q.inj) q.inj = 'Out'; }
         }
+        if (byeKnown && p.nfl && !hasGame.has(p.nfl)) { q.proj = 0; q.slp = 0; }
         return q;
       });
       const val = (p) => (p.state === 'final' ? Number(p.pts) : p.state === 'live' ? Math.max(Number(p.pts), Number(p.proj)) : Number(p.proj) * (AVAIL[p.inj] != null ? AVAIL[p.inj] : 1));
