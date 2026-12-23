@@ -1649,7 +1649,14 @@ dash.calc('league-table', {
                 rj3.forEach((r3) => { L2.rmap[r3.roster_id] = un3[r3.owner_id]; });
               }
               const mj2 = await fetch('https://api.sleeper.app/v1/league/' + window.DATA.leagueId + '/matchups/' + w).then((r3) => (r3.ok ? r3.json() : null));
-              window.mwCache[ck] = { ready: true, mj: mj2, err: !Array.isArray(mj2) };
+              let pj9 = null;
+              if (((Date.now() - (Date.parse(window.DATA.asof || '') || 0)) / 864e5) >= 8 && w >= (((window.__live || {}).week) || 0)) {
+                try {
+                  const pr9 = await fetch('https://api.sleeper.app/projections/nfl/2026/' + w + '?season_type=regular&position[]=QB&position[]=RB&position[]=WR&position[]=TE&order_by=ppr').then((r3) => (r3.ok ? r3.json() : null));
+                  if (Array.isArray(pr9)) { pj9 = {}; pr9.forEach((x9) => { const v9 = x9 && x9.stats && x9.stats.pts_ppr; if (x9 && x9.player_id != null && v9 != null) pj9[String(x9.player_id)] = Number(v9); }); }
+                } catch (e9) {}
+              }
+              window.mwCache[ck] = { ready: true, mj: mj2, pj: pj9, err: !Array.isArray(mj2) };
             } catch (e3) { window.mwCache[ck] = { ready: true, err: true }; }
             dash.draw('thisweek-card');
           })();
@@ -1663,6 +1670,7 @@ dash.calc('league-table', {
       const cal2 = dash.data('calc');
       const cwx2 = cal2.status === 'ok' && cal2.data && cal2.data.weeks ? cal2.data.weeks.indexOf(w) : -1;
       const cval = (pid3) => {
+        if (ent.pj) return ent.pj[pid3] != null ? ent.pj[pid3] : 0;
         const c3 = cal2.status === 'ok' && cal2.data && cal2.data.players ? cal2.data.players[pid3] : null;
         if (!c3 || cwx2 < 0 || !c3.m || !(c3.m[cwx2] > 0)) return 0;
         const av3 = c3.a && c3.a[cwx2] != null ? c3.a[cwx2] : 1;
@@ -1705,6 +1713,7 @@ dash.calc('league-table', {
         const totB = past && Number(mb.points) > 0 ? Number(mb.points) : sumSt(B3);
         const sdMap9 = cal2.status === 'ok' && cal2.data ? cal2.data.sd : null;
         const simList9 = (m4) => (m4.players || []).map((pid3) => {
+          if (ent.pj) { const v9 = ent.pj[pid3]; return { pos: posOf2(pid3), mu: v9 || 0, av: v9 > 0 ? 0.95 : 0 }; }
           const c3 = cal2.status === 'ok' && cal2.data && cal2.data.players ? cal2.data.players[pid3] : null;
           return { pos: posOf2(pid3), mu: c3 && cwx2 >= 0 && c3.m ? c3.m[cwx2] : 0, av: c3 && cwx2 >= 0 && c3.a ? c3.a[cwx2] : 0 };
         });
@@ -2620,10 +2629,11 @@ dash.calc('league-table', {
       if (roll) {
         // the pipeline has not caught up: advance the week from Sleeper directly
         const cwx = DATA.calc && DATA.calc.weeks ? DATA.calc.weeks.indexOf(wk) : -1;
+        const modelOk = ((Date.now() - (Date.parse(DATA.asof || '') || 0)) / 864e5) < 8;
         DATA.players = DATA.players.map((p0) => {
           const sl0 = p0.pid in slp ? slp[p0.pid] : 0;
           const c0 = DATA.calc && DATA.calc.players ? DATA.calc.players[p0.pid] : null;
-          const pj0 = c0 && cwx >= 0 && c0.m && c0.m[cwx] > 0 ? Math.round(c0.m[cwx] * 100) / 100 : sl0;
+          const pj0 = modelOk && c0 && cwx >= 0 && c0.m && c0.m[cwx] > 0 ? Math.round(c0.m[cwx] * 100) / 100 : sl0;
           return Object.assign({}, p0, { proj: pj0, slp: sl0, pts: 0, state: 'upcoming' });
         });
         const gm2 = {};
